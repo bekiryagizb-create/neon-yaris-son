@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Neon Yarış</title>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#0c091a;color:#f5efff;font-family:system-ui,sans-serif}body{min-height:100dvh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 0%,#3a174d,#0c091a 65%)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px clamp(14px,3vw,40px)}header{border-bottom:1px solid #402448}header strong{letter-spacing:.15em;color:#70f9e7}button{background:#21152f;border:1px solid #68eada;color:#dffff8;border-radius:8px;padding:10px 16px;font:inherit;cursor:pointer}button:focus-visible{outline:3px solid #ff58a4;outline-offset:3px}main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px}.stage{position:relative;width:min(100%,calc((100dvh - 120px)*16/9));aspect-ratio:16/9;background:#130d26;border:1px solid #553467;overflow:hidden;border-radius:10px;box-shadow:0 0 36px #ba287333}canvas{width:100%;height:100%;display:block;outline:none;touch-action:none}#cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:12px;background:radial-gradient(ellipse,#46204f,#120d25 75%);padding:15px}h1{margin:0;font-size:clamp(25px,6vw,70px);letter-spacing:.06em;line-height:1;color:#ff75bb;text-shadow:0 0 24px #f5358a66}p{margin:0;color:#c5b9d7}#play{background:#76f4e1;color:#102126;font-weight:750;padding:12px 30px;border:0}progress{width:min(300px,70%);accent-color:#70f9e7}footer{font-size:13px;color:#b6a8ca;justify-content:center;text-align:center} [hidden]{display:none!important}@media(max-width:600px){header,footer{padding:8px 12px}.stage{width:100%;border-radius:0}main{padding:0}button{padding:8px 10px}}
+</style>
+</head>
+<body>
+<header><strong>NEON YARIŞ</strong><button id="full" type="button">Tam ekran</button></header>
+<main><div class="stage" id="stage">
+<canvas id="canvas" width="1280" height="720" tabindex="0" aria-label="Neon Yarış oyunu"></canvas>
+<div id="cover"><h1>NEON YARIŞ</h1><p>Neon pistine çıkmaya hazır mısın?</p><button id="play" type="button">Oyunu aç</button><progress id="progress" hidden></progress><p id="message" role="status"></p></div>
+</div></main>
+<footer>Klavyede yön tuşları veya A / D · Nitro için boşluk · Mobilde ekrana dokun</footer>
+<script>
+const nativeFetch = window.fetch.bind(window);
+const splitFiles = {"index.wasm": ["index.wasm.part01", "index.wasm.part02", "index.wasm.part03", "index.wasm.part04", "index.wasm.part05", "index.wasm.part06", "index.wasm.part07", "index.wasm.part08"], "index.pck": ["index.pck.part01", "index.pck.part02", "index.pck.part03"]};
+window.fetch = async (input, options) => {
+  const address = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const name = new URL(address, location.href).pathname.split("/").pop();
+  if (splitFiles[name]) {
+    const responses = await Promise.all(splitFiles[name].map(part => nativeFetch(new URL(part, location.href))));
+    if (responses.some(response => !response.ok)) throw new Error("Oyun dosyası yüklenemedi.");
+    const chunks = await Promise.all(responses.map(response => response.arrayBuffer()));
+    const blob = new Blob(chunks);
+    return new Response(blob, {headers: {"Content-Type": name.endsWith(".wasm") ? "application/wasm" : "application/octet-stream", "Content-Length": String(blob.size)}});
+  }
+  return nativeFetch(input, options);
+};
+</script>
+<script src="index.js"></script>
+<script>
+const config = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10437904,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const engine = new Engine(config);
+const canvas = document.getElementById('canvas');
+const cover = document.getElementById('cover');
+const play = document.getElementById('play');
+const progress = document.getElementById('progress');
+const message = document.getElementById('message');
+play.addEventListener('click', async () => {
+  play.hidden = true;
+  progress.hidden = false;
+  message.textContent = 'Oyun yükleniyor…';
+  try {
+    const missing = Engine.getMissingFeatures({threads: false});
+    if (missing.length) throw new Error('Tarayıcı WebGL 2 desteğini açmalı.');
+    await engine.startGame({canvas, onProgress(current,total) {
+      if (total > 0) { progress.max=total; progress.value=current; }
+    }});
+    cover.hidden = true;
+    canvas.focus();
+  } catch (error) {
+    console.error(error);
+    message.textContent = 'Oyun açılamadı. Chrome ile tekrar dene. ' + error.message;
+    progress.hidden = true;
+    play.hidden = false;
+  }
+});
+document.getElementById('full').addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (document.getElementById('stage').requestFullscreen) await document.getElementById('stage').requestFullscreen();
+  } catch (_) {}
+  canvas.focus();
+});
+</script>
+</body>
+</html>
+
