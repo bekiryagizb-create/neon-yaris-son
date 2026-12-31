@@ -20,7 +20,7 @@
 <footer>Klavyede yön tuşları veya A / D · Nitro için boşluk · Mobilde ekrana dokun</footer>
 <script>
 const nativeFetch = window.fetch.bind(window);
-const splitFiles = {"index.wasm": ["index.wasm.part01", "index.wasm.part02", "index.wasm.part03", "index.wasm.part04", "index.wasm.part05", "index.wasm.part06", "index.wasm.part07", "index.wasm.part08"], "index.pck": ["index.pck.part01", "index.pck.part02", "index.pck.part03"]};
+const splitFiles = {"index.wasm": ["index.wasm.gz.001", "index.wasm.gz.002", "index.wasm.gz.003", "index.wasm.gz.004", "index.wasm.gz.005", "index.wasm.gz.006", "index.wasm.gz.007", "index.wasm.gz.008", "index.wasm.gz.009", "index.wasm.gz.010"], "index.pck": ["index.pck.gz.001", "index.pck.gz.002", "index.pck.gz.003", "index.pck.gz.004", "index.pck.gz.005", "index.pck.gz.006", "index.pck.gz.007", "index.pck.gz.008", "index.pck.gz.009", "index.pck.gz.010"]};
 window.fetch = async (input, options) => {
   const address = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   const name = new URL(address, location.href).pathname.split("/").pop();
@@ -28,7 +28,8 @@ window.fetch = async (input, options) => {
     const responses = await Promise.all(splitFiles[name].map(part => nativeFetch(new URL(part, location.href))));
     if (responses.some(response => !response.ok)) throw new Error("Oyun dosyası yüklenemedi.");
     const chunks = await Promise.all(responses.map(response => response.arrayBuffer()));
-    const blob = new Blob(chunks);
+    const compressed = new Blob(chunks);
+    const blob = await new Response(compressed.stream().pipeThrough(new DecompressionStream("gzip"))).blob();
     return new Response(blob, {headers: {"Content-Type": name.endsWith(".wasm") ? "application/wasm" : "application/octet-stream", "Content-Length": String(blob.size)}});
   }
   return nativeFetch(input, options);
